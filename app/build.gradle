@@ -9,13 +9,13 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace 'com.rewad.radio'
+    namespace 'com.kaathoram.radio'
     compileSdk {
         version = release(35)
     }
 
     defaultConfig {
-        applicationId "com.rewad.radio"
+        applicationId "com.kaathoram.radio"
         minSdk 26
         targetSdk 35
         versionCode 1

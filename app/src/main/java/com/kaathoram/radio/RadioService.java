@@ -1,4 +1,4 @@
-package com.rewad.radio;
+package com.kaathoram.radio;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -30,11 +30,11 @@ public class RadioService extends Service {
 
     private static final String TAG = "RadioService";
 
-    public static final String ACTION_PLAY = "com.rewad.radio.ACTION_PLAY";
-    public static final String ACTION_PAUSE = "com.rewad.radio.ACTION_PAUSE";
-    public static final String ACTION_STOP = "com.rewad.radio.ACTION_STOP";
+    public static final String ACTION_PLAY = "com.kaathoram.radio.ACTION_PLAY";
+    public static final String ACTION_PAUSE = "com.kaathoram.radio.ACTION_PAUSE";
+    public static final String ACTION_STOP = "com.kaathoram.radio.ACTION_STOP";
 
-    private static final String CHANNEL_ID = "rewad_radio_channel";
+    private static final String CHANNEL_ID = "kaathoram_radio_channel";
     private static final int NOTIFICATION_ID = 101;
 
     // Live stream URLs (Kaathoram Radio)
