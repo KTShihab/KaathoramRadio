@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        The station's backup stream is served over plain HTTP on port 8102 and that server has no
+        TLS listener, so cleartext stays allowed for this one host. Everything else the app talks to
+        must use HTTPS.
+    -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">centova92.instainternet.com</domain>
+    </domain-config>
+</network-security-config>
