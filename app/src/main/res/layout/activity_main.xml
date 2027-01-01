@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="24dp">
+
+    <!-- Station Heading -->
+    <TextView
+        android:id="@+id/tvStationTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/station_title"
+        android:textSize="26sp"
+        android:textStyle="bold"
+        android:accessibilityHeading="true"
+        android:layout_marginBottom="20dp" />
+
+    <!-- Live Status Text - Live Region for Screen Readers -->
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/status_stopped"
+        android:textSize="18sp"
+        android:accessibilityLiveRegion="polite"
+        android:layout_marginBottom="36dp" />
+
+    <!-- Accessible Controls -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center">
+
+        <!-- Play Button: Accessible size >= 48dp -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPlay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="80dp"
+            android:minHeight="56dp"
+            android:layout_margin="8dp"
+            android:text="@string/action_play"
+            android:contentDescription="@string/desc_play" />
+
+        <!-- Pause Button: Accessible size >= 48dp -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPause"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="80dp"
+            android:minHeight="56dp"
+            android:layout_margin="8dp"
+            android:text="@string/action_pause"
+            android:contentDescription="@string/desc_pause" />
+
+        <!-- Stop Button: Accessible size >= 48dp -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnStop"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="80dp"
+            android:minHeight="56dp"
+            android:layout_margin="8dp"
+            android:text="@string/action_stop"
+            android:contentDescription="@string/desc_stop" />
+
+    </LinearLayout>
+</LinearLayout>
