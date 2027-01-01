@@ -8,10 +8,14 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -31,7 +35,6 @@ public class RadioService extends Service {
     private static final String TAG = "RadioService";
 
     public static final String ACTION_PLAY = "com.kaathoram.radio.ACTION_PLAY";
-    public static final String ACTION_PAUSE = "com.kaathoram.radio.ACTION_PAUSE";
     public static final String ACTION_STOP = "com.kaathoram.radio.ACTION_STOP";
 
     private static final String CHANNEL_ID = "kaathoram_radio_channel";
@@ -41,8 +44,32 @@ public class RadioService extends Service {
     private static final String STREAM_URL = "https://centova92.instainternet.com/proxy/qeiobolf/stream";
     private static final String BACKUP_STREAM_URL = "http://centova92.instainternet.com:8102/stream";
 
+    // Auto-reconnect backoff delays (ms)
+    private static final long[] RECONNECT_DELAYS_MS = {3000L, 5000L, 10000L, 15000L, 30000L};
+
     private ExoPlayer player;
     private boolean usingBackupStream = false;
+    private boolean userWantsPlayback = false;
+    private int retryAttempt = 0;
+    private String currentStatusText;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable reconnectRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!userWantsPlayback) {
+                return;
+            }
+            Log.i(TAG, "Auto-reconnecting to primary stream (attempt " + (retryAttempt + 1) + ")");
+            usingBackupStream = false;
+            playStream(STREAM_URL);
+        }
+    };
+
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private boolean isNetworkCallbackRegistered = false;
+
     private final IBinder binder = new RadioBinder();
     private PlaybackStateListener stateListener;
 
@@ -59,13 +86,15 @@ public class RadioService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        currentStatusText = getString(R.string.status_stopped);
         createNotificationChannel();
         initExoPlayer();
+        registerNetworkCallback();
     }
 
     private void initExoPlayer() {
         DefaultHttpDataSource.Factory httpDataSourceFactory = new DefaultHttpDataSource.Factory()
-                .setUserAgent("AccessibleRadioApp/1.0 (Linux; Android)")
+                .setUserAgent("KaathoramRadio/1.0 (Linux; Android)")
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15000)
                 .setReadTimeoutMs(15000);
@@ -93,55 +122,155 @@ public class RadioService extends Service {
                         stateText = getString(R.string.status_buffering);
                         break;
                     case Player.STATE_READY:
-                        stateText = player.isPlaying() ? getString(R.string.status_playing) : getString(R.string.status_paused);
+                        if (player.isPlaying()) {
+                            resetReconnectState();
+                            stateText = getString(R.string.status_playing);
+                        } else {
+                            stateText = userWantsPlayback
+                                    ? getString(R.string.status_buffering)
+                                    : getString(R.string.status_stopped);
+                        }
+                        break;
+                    case Player.STATE_ENDED:
+                        if (userWantsPlayback) {
+                            stateText = getString(R.string.status_reconnecting);
+                            scheduleReconnect();
+                        } else {
+                            stateText = getString(R.string.status_stopped);
+                        }
                         break;
                     case Player.STATE_IDLE:
-                    case Player.STATE_ENDED:
                     default:
-                        stateText = getString(R.string.status_stopped);
+                        stateText = userWantsPlayback
+                                ? getString(R.string.status_reconnecting)
+                                : getString(R.string.status_stopped);
                         break;
                 }
-                notifyStateChanged(stateText);
-                updateNotification(stateText);
+                updateStatus(stateText);
             }
 
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 String stateText;
                 if (isPlaying) {
+                    resetReconnectState();
                     stateText = getString(R.string.status_playing);
-                } else if (player.getPlaybackState() == Player.STATE_BUFFERING) {
-                    stateText = getString(R.string.status_buffering);
+                } else if (userWantsPlayback) {
+                    stateText = (player.getPlaybackState() == Player.STATE_BUFFERING)
+                            ? getString(R.string.status_buffering)
+                            : getString(R.string.status_reconnecting);
                 } else {
-                    stateText = getString(R.string.status_paused);
+                    stateText = getString(R.string.status_stopped);
                 }
-                notifyStateChanged(stateText);
-                updateNotification(stateText);
+                updateStatus(stateText);
             }
 
             @Override
             public void onPlayerError(@NonNull PlaybackException error) {
                 Log.e(TAG, "ExoPlayer Playback Error (" + (usingBackupStream ? "backup" : "primary") + "): " + error.getMessage(), error);
+                if (!userWantsPlayback) {
+                    return;
+                }
                 if (!usingBackupStream) {
                     Log.w(TAG, "Switching to backup stream URL.");
                     usingBackupStream = true;
+                    updateStatus(getString(R.string.status_reconnecting));
                     playStream(BACKUP_STREAM_URL);
                     return;
                 }
-                String errorText = getString(R.string.status_error);
-                notifyStateChanged(errorText);
-                updateNotification(errorText);
+                updateStatus(getString(R.string.status_reconnecting));
+                scheduleReconnect();
             }
         });
+    }
+
+    private void registerNetworkCallback() {
+        connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (connectivityManager == null) {
+            return;
+        }
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(@NonNull Network network) {
+                mainHandler.post(() -> {
+                    if (userWantsPlayback && (player == null || !player.isPlaying())) {
+                        Log.i(TAG, "Network available, reconnecting stream.");
+                        cancelReconnect();
+                        retryAttempt = 0;
+                        usingBackupStream = false;
+                        updateStatus(getString(R.string.status_buffering));
+                        playStream(STREAM_URL);
+                    }
+                });
+            }
+
+            @Override
+            public void onLost(@NonNull Network network) {
+                mainHandler.post(() -> {
+                    if (userWantsPlayback) {
+                        Log.w(TAG, "Network lost, waiting to reconnect.");
+                        updateStatus(getString(R.string.status_reconnecting));
+                    }
+                });
+            }
+        };
+        try {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback);
+            isNetworkCallbackRegistered = true;
+        } catch (Exception e) {
+            Log.w(TAG, "Could not register network callback: " + e.getMessage());
+        }
+    }
+
+    private void unregisterNetworkCallback() {
+        if (connectivityManager != null && networkCallback != null && isNetworkCallbackRegistered) {
+            try {
+                connectivityManager.unregisterNetworkCallback(networkCallback);
+            } catch (Exception e) {
+                Log.w(TAG, "Could not unregister network callback: " + e.getMessage());
+            }
+            isNetworkCallbackRegistered = false;
+        }
+    }
+
+    private void scheduleReconnect() {
+        if (!userWantsPlayback) {
+            return;
+        }
+        cancelReconnect();
+        long delayMs = RECONNECT_DELAYS_MS[Math.min(retryAttempt, RECONNECT_DELAYS_MS.length - 1)];
+        retryAttempt++;
+        Log.i(TAG, "Scheduling auto-reconnect in " + delayMs + "ms");
+        mainHandler.postDelayed(reconnectRunnable, delayMs);
+    }
+
+    private void cancelReconnect() {
+        mainHandler.removeCallbacks(reconnectRunnable);
+    }
+
+    private void resetReconnectState() {
+        cancelReconnect();
+        retryAttempt = 0;
     }
 
     public void setPlaybackStateListener(PlaybackStateListener listener) {
         this.stateListener = listener;
     }
 
-    private void notifyStateChanged(String stateText) {
+    public String getCurrentStatusText() {
+        return currentStatusText != null ? currentStatusText : getString(R.string.status_stopped);
+    }
+
+    private void updateStatus(String stateText) {
+        if (stateText == null || stateText.equals(currentStatusText)) {
+            return;
+        }
+        currentStatusText = stateText;
         if (stateListener != null) {
             stateListener.onStateChanged(stateText);
+        }
+        if (userWantsPlayback) {
+            updateNotification(stateText);
         }
     }
 
@@ -151,9 +280,6 @@ public class RadioService extends Service {
             switch (intent.getAction()) {
                 case ACTION_PLAY:
                     play();
-                    break;
-                case ACTION_PAUSE:
-                    pause();
                     break;
                 case ACTION_STOP:
                     stop();
@@ -165,7 +291,7 @@ public class RadioService extends Service {
 
     private void playStream(String url) {
         if (player == null) {
-            return;
+            initExoPlayer();
         }
         MediaItem mediaItem = MediaItem.fromUri(Uri.parse(url));
         player.setMediaItem(mediaItem);
@@ -174,32 +300,44 @@ public class RadioService extends Service {
     }
 
     public void play() {
+        userWantsPlayback = true;
+        cancelReconnect();
+        retryAttempt = 0;
+
         if (player == null) {
             initExoPlayer();
         }
 
-        if (player.getPlaybackState() == Player.STATE_IDLE) {
+        String initialStatus = player.isPlaying()
+                ? getString(R.string.status_playing)
+                : getString(R.string.status_buffering);
+
+        startForegroundWithNotification(initialStatus);
+
+        if (player.getPlaybackState() == Player.STATE_IDLE || player.getPlaybackState() == Player.STATE_ENDED) {
             usingBackupStream = false;
+            updateStatus(getString(R.string.status_buffering));
             playStream(STREAM_URL);
-        } else {
+        } else if (!player.isPlaying()) {
             player.play();
-        }
-
-        startForegroundWithNotification(getString(R.string.status_buffering));
-    }
-
-    public void pause() {
-        if (player != null && player.isPlaying()) {
-            player.pause();
-            updateNotification(getString(R.string.status_paused));
         }
     }
 
     public void stop() {
+        userWantsPlayback = false;
         usingBackupStream = false;
+        resetReconnectState();
+
         if (player != null) {
             player.stop();
         }
+
+        String stoppedText = getString(R.string.status_stopped);
+        currentStatusText = stoppedText;
+        if (stateListener != null) {
+            stateListener.onStateChanged(stoppedText);
+        }
+
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
     }
@@ -229,13 +367,8 @@ public class RadioService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        PendingIntent pausePendingIntent = PendingIntent.getService(
-                this, 2, new Intent(this, RadioService.class).setAction(ACTION_PAUSE),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
         PendingIntent stopPendingIntent = PendingIntent.getService(
-                this, 3, new Intent(this, RadioService.class).setAction(ACTION_STOP),
+                this, 2, new Intent(this, RadioService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
@@ -245,9 +378,8 @@ public class RadioService extends Service {
                 .setSmallIcon(android.R.drawable.ic_media_play)
                 .setContentIntent(pendingIntent)
                 .addAction(android.R.drawable.ic_media_play, getString(R.string.action_play), playPendingIntent)
-                .addAction(android.R.drawable.ic_media_pause, getString(R.string.action_pause), pausePendingIntent)
                 .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.action_stop), stopPendingIntent)
-                .setOngoing(isPlaying())
+                .setOngoing(userWantsPlayback)
                 .setOnlyAlertOnce(true)
                 .build();
     }
@@ -282,10 +414,13 @@ public class RadioService extends Service {
 
     @Override
     public void onDestroy() {
-        super.onDestroy();
+        userWantsPlayback = false;
+        resetReconnectState();
+        unregisterNetworkCallback();
         if (player != null) {
             player.release();
             player = null;
         }
+        super.onDestroy();
     }
 }

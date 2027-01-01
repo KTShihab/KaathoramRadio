@@ -1,23 +1,22 @@
 <resources>
     <string name="app_name">Kaathoram Radio</string>
     <string name="station_title">Kaathoram Live Radio</string>
+    <string name="station_tagline">Kaathoram Radio is an initiative of the Rewad Foundation Visually Impaired Wing.</string>
     
     <!-- Status messages for UI and TalkBack/Jieshuo -->
     <string name="status_stopped">Status: Stopped</string>
     <string name="status_buffering">Status: Buffering stream, please wait</string>
+    <string name="status_reconnecting">Status: Connection lost, reconnecting...</string>
     <string name="status_playing">Status: Playing</string>
-    <string name="status_paused">Status: Paused</string>
     <string name="status_error">Status: Stream playback error</string>
 
     <!-- Accessible Button Labels & Content Descriptions -->
     <string name="action_play">Play</string>
-    <string name="desc_play">Play live internet radio</string>
-    <string name="action_pause">Pause</string>
-    <string name="desc_pause">Pause radio playback</string>
+    <string name="desc_play">Play Kaathoram Radio</string>
     <string name="action_stop">Stop</string>
-    <string name="desc_stop">Stop radio playback</string>
+    <string name="desc_stop">Stop Kaathoram Radio</string>
 
     <!-- Notification channel -->
-    <string name="notification_channel_name">Radio Playback</string>
-    <string name="notification_channel_desc">Shows playback controls and status for live radio</string>
+    <string name="notification_channel_name">Kaathoram Radio Playback</string>
+    <string name="notification_channel_desc">Shows playback controls and status for Kaathoram Radio</string>
 </resources>

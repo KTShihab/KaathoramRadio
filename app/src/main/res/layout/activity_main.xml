@@ -3,68 +3,87 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="center"
-    android:padding="24dp">
+    android:fitsSystemWindows="true"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
+    android:paddingTop="32dp"
+    android:paddingBottom="24dp">
 
-    <!-- Station Heading -->
+    <!-- Top Station Header -->
     <TextView
         android:id="@+id/tvStationTitle"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/station_title"
-        android:textSize="26sp"
+        android:textSize="28sp"
         android:textStyle="bold"
+        android:gravity="center"
         android:accessibilityHeading="true"
-        android:layout_marginBottom="20dp" />
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp" />
 
-    <!-- Live Status Text - Live Region for Screen Readers -->
+    <!-- Initiative Tagline -->
     <TextView
-        android:id="@+id/tvStatus"
-        android:layout_width="wrap_content"
+        android:id="@+id/tvStationTagline"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/status_stopped"
-        android:textSize="18sp"
-        android:accessibilityLiveRegion="polite"
-        android:layout_marginBottom="36dp" />
+        android:text="@string/station_tagline"
+        android:textSize="14sp"
+        android:gravity="center"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="16dp" />
 
-    <!-- Accessible Controls -->
+    <!-- Center Status Area - Live Region for Screen Readers -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center">
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/status_stopped"
+            android:textSize="18sp"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center" />
+
+    </LinearLayout>
+
+    <!-- Bottom-Anchored Accessible Controls for Easy Thumb & Screen Reader Access -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center">
+        android:gravity="center"
+        android:paddingTop="16dp"
+        android:paddingBottom="8dp">
 
         <!-- Play Button: Accessible size >= 48dp -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnPlay"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:minWidth="80dp"
-            android:minHeight="56dp"
-            android:layout_margin="8dp"
+            android:layout_weight="1"
+            android:minHeight="64dp"
+            android:layout_marginEnd="8dp"
             android:text="@string/action_play"
+            android:textSize="16sp"
             android:contentDescription="@string/desc_play" />
-
-        <!-- Pause Button: Accessible size >= 48dp -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnPause"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="80dp"
-            android:minHeight="56dp"
-            android:layout_margin="8dp"
-            android:text="@string/action_pause"
-            android:contentDescription="@string/desc_pause" />
 
         <!-- Stop Button: Accessible size >= 48dp -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnStop"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:minWidth="80dp"
-            android:minHeight="56dp"
-            android:layout_margin="8dp"
+            android:layout_weight="1"
+            android:minHeight="64dp"
+            android:layout_marginStart="8dp"
             android:text="@string/action_stop"
+            android:textSize="16sp"
             android:contentDescription="@string/desc_stop" />
 
     </LinearLayout>

@@ -20,7 +20,6 @@ public class MainActivity extends AppCompatActivity implements RadioService.Play
 
     private TextView tvStatus;
     private Button btnPlay;
-    private Button btnPause;
     private Button btnStop;
 
     private RadioService radioService;
@@ -35,9 +34,7 @@ public class MainActivity extends AppCompatActivity implements RadioService.Play
             isBound = true;
 
             // Reflect current state upon connecting
-            if (radioService.isPlaying()) {
-                onStateChanged(getString(R.string.status_playing));
-            }
+            onStateChanged(radioService.getCurrentStatusText());
         }
 
         @Override
@@ -56,21 +53,9 @@ public class MainActivity extends AppCompatActivity implements RadioService.Play
 
         tvStatus = findViewById(R.id.tvStatus);
         btnPlay = findViewById(R.id.btnPlay);
-        btnPause = findViewById(R.id.btnPause);
         btnStop = findViewById(R.id.btnStop);
 
-        btnPlay.setOnClickListener(v -> {
-            startRadioService(RadioService.ACTION_PLAY);
-            if (isBound && radioService != null) {
-                radioService.play();
-            }
-        });
-
-        btnPause.setOnClickListener(v -> {
-            if (isBound && radioService != null) {
-                radioService.pause();
-            }
-        });
+        btnPlay.setOnClickListener(v -> startRadioService(RadioService.ACTION_PLAY));
 
         btnStop.setOnClickListener(v -> {
             if (isBound && radioService != null) {

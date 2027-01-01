@@ -2,11 +2,13 @@
 
 Accessible live internet radio Android app designed for TalkBack and Jieshuo screen reader users.
 
+**Kaathoram Radio is an initiative of the Rewad Foundation Visually Impaired Wing.**
+
 ## Features
 - Live radio streaming powered by AndroidX Media3 (ExoPlayer)
-- Background playback via foreground service with media notification controls (Play / Pause / Stop)
-- Accessible UI with heading semantics, polite live region status updates, and large touch targets
-- Primary HTTPS stream with automatic single-attempt fallback to backup stream
+- Background playback via foreground service with Play / Stop media notification controls
+- Accessible UI with top header, polite live region status updates, and bottom-anchored Play / Stop buttons
+- Primary HTTPS stream with automatic backup fallback and auto-reconnect on network loss/recovery
 
 ## Build
 Build a signed release APK locally:
